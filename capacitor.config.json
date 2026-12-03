@@ -1,0 +1,9 @@
+{
+  "appId": "com.nexusos.launcher",
+  "appName": "Nexus OS",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true
+  }
+}
