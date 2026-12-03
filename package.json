@@ -1,0 +1,14 @@
+{
+  "name": "nexus-os-launcher",
+  "version": "1.0.0",
+  "description": "Nexus OS Custom Android Launcher",
+  "main": "index.html",
+  "scripts": {
+    "build": "echo 'Web assets ready'"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  }
+}
