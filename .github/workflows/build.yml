@@ -1,0 +1,54 @@
+name: Build Nexus OS Launcher APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 2. Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 3. Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: 4. Prepare Web Files
+        run: |
+          mkdir -p www
+          cp -r *.html *.css *.js assets icons images www/ 2>/dev/null || true
+
+      - name: 5. Install Capacitor & Generate Android Project
+        run: |
+          npm install
+          npx cap add android
+
+      - name: 6. Configure as Default Android Home Launcher
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i 's/<category android:name="android.intent.category.LAUNCHER" \/>/<category android:name="android.intent.category.LAUNCHER" \/>\n                <category android:name="android.intent.category.HOME" \/>\n                <category android:name="android.intent.category.DEFAULT" \/>/g' $MANIFEST
+          npx cap sync android
+
+      - name: 7. Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: 8. Upload Nexus OS Launcher APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nexus-OS-Launcher-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          
