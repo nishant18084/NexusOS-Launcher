@@ -9,12 +9,12 @@
     body {
       background: radial-gradient(circle at top right, #1e1b4b, #090d16 70%);
       color: #fff;
-      height: 100vh;
+      height: 100dvh;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       overflow: hidden;
-      padding: 20px;
+      padding: 20px 0;
     }
     /* Status Bar */
     .status-bar {
@@ -22,15 +22,16 @@
       justify-content: space-between;
       font-size: 13px;
       color: #94a3b8;
-      padding: 5px 10px;
+      padding: 5px 25px;
     }
     /* Clock & Search Widget */
     .hero-widget {
       text-align: center;
-      margin-top: 20px;
+      margin-top: 10px;
+      padding: 0 20px;
     }
     .clock {
-      font-size: 54px;
+      font-size: 52px;
       font-weight: 700;
       letter-spacing: 2px;
       background: linear-gradient(90deg, #38bdf8, #818cf8);
@@ -39,7 +40,7 @@
     }
     .date { font-size: 14px; color: #cbd5e1; margin-top: 4px; }
     .search-box {
-      margin: 22px auto 0;
+      margin: 20px auto 0;
       width: 100%;
       max-width: 400px;
       background: rgba(255, 255, 255, 0.08);
@@ -58,14 +59,32 @@
       width: 100%;
       font-size: 15px;
     }
-    /* App Grid */
-    .app-grid {
+
+    /* Swipeable Pages Container */
+    .pages-wrapper {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      scrollbar-width: none; /* Firefox */
+      -ms-overflow-style: none; /* IE/Edge */
+      margin: auto 0;
+      width: 100%;
+    }
+    .pages-wrapper::-webkit-scrollbar {
+      display: none; /* Chrome/Safari/WebView */
+    }
+    .app-page {
+      min-width: 100%;
+      scroll-snap-align: start;
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 18px;
-      margin: auto 0;
-      padding: 10px;
+      gap: 20px 14px;
+      padding: 10px 24px;
+      align-content: start;
     }
+
+    /* App Item */
     .app-item {
       display: flex;
       flex-direction: column;
@@ -88,6 +107,28 @@
       box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
     }
     .app-name { font-size: 12px; color: #e2e8f0; text-align: center; }
+
+    /* Page Indicator Dots */
+    .page-dots {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.25);
+      transition: all 0.25s ease;
+      cursor: pointer;
+    }
+    .dot.active {
+      width: 18px;
+      border-radius: 6px;
+      background: #38bdf8;
+    }
+
     /* Bottom Dock */
     .dock {
       background: rgba(255, 255, 255, 0.08);
@@ -97,14 +138,14 @@
       padding: 14px 20px;
       display: flex;
       justify-content: space-around;
-      margin-bottom: 10px;
+      margin: 0 20px 6px;
     }
   </style>
 </head>
 <body>
 
   <div class="status-bar">
-    <span>NEXUS OS v1.0</span>
+    <span>NEXUS OS v1.2</span>
     <span id="battery">100% ⚡</span>
   </div>
 
@@ -112,12 +153,17 @@
     <div class="clock" id="clock">12:00</div>
     <div class="date" id="date">Loading Date...</div>
     <form class="search-box" onsubmit="searchWeb(event)">
-      <input type="text" id="searchInput" placeholder="Search Nexus or Google..." />
+      <input type="text" id="searchInput" placeholder="Search apps or Google..." oninput="filterApps()" autocomplete="off" />
     </form>
   </div>
 
-  <div class="app-grid" id="appGrid"></div>
+  <!-- Swipeable Pages -->
+  <div class="pages-wrapper" id="pagesWrapper" onscroll="updateActiveDot()"></div>
 
+  <!-- Page Indicator Dots -->
+  <div class="page-dots" id="pageDots"></div>
+
+  <!-- Bottom Dock -->
   <div class="dock">
     <div class="app-item" onclick="openApp('tel:')"><div class="app-icon">📞</div></div>
     <div class="app-item" onclick="openApp('sms:')"><div class="app-icon">💬</div></div>
@@ -126,25 +172,91 @@
   </div>
 
   <script>
-    const apps = [
-      { name: "YouTube", icon: "▶️", url: "https://youtube.com" },
-      { name: "Camera", icon: "📷", url: "intent:#Intent;action=android.media.action.IMAGE_CAPTURE;end" },
-      { name: "Settings", icon: "⚙️", url: "intent:#Intent;action=android.settings.SETTINGS;end" },
-      { name: "Maps", icon: "🗺️", url: "https://maps.google.com" },
-      { name: "Files", icon: "📁", url: "content://com.android.externalstorage.documents/root/primary" },
-      { name: "Calculator", icon: "🧮", url: "intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_CALCULATOR;end" },
-      { name: "Calendar", icon: "📅", url: "content://com.android.calendar/time/" },
-      { name: "Play Store", icon: "🛍️", url: "market://search?q=apps" }
+    // Har array ek alag swipe page banayega (har page par 8 ya 12 apps rakh sakte hain)
+    const appPages = [
+      [
+        { name: "YouTube", icon: "▶️", url: "https://youtube.com" },
+        { name: "Camera", icon: "📷", url: "intent:#Intent;action=android.media.action.IMAGE_CAPTURE;end" },
+        { name: "Settings", icon: "⚙️", url: "intent:#Intent;action=android.settings.SETTINGS;end" },
+        { name: "Maps", icon: "🗺️", url: "https://maps.google.com" },
+        { name: "Files", icon: "📁", url: "content://com.android.externalstorage.documents/root/primary" },
+        { name: "Calculator", icon: "🧮", url: "intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_CALCULATOR;end" },
+        { name: "Calendar", icon: "📅", url: "content://com.android.calendar/time/" },
+        { name: "Play Store", icon: "🛍️", url: "market://search?q=apps" }
+      ],
+      [
+        { name: "WhatsApp", icon: "🟢", url: "intent:#Intent;package=com.whatsapp;end" },
+        { name: "Instagram", icon: "📸", url: "https://instagram.com" },
+        { name: "Spotify", icon: "🎵", url: "https://open.spotify.com" },
+        { name: "Clock", icon: "⏰", url: "intent:#Intent;action=android.intent.action.SHOW_ALARMS;end" },
+        { name: "Gallery", icon: "🖼️", url: "intent:#Intent;action=android.intent.action.VIEW;type=image/*;end" },
+        { name: "Contacts", icon: "👤", url: "content://contacts/people/" },
+        { name: "Weather", icon: "⛅", url: "https://www.google.com/search?q=weather" },
+        { name: "Notes", icon: "📝", url: "https://keep.google.com" }
+      ],
+      [
+        { name: "Drive", icon: "☁️", url: "https://drive.google.com" },
+        { name: "Translate", icon: "🌐", url: "https://translate.google.com" },
+        { name: "News", icon: "📰", url: "https://news.google.com" },
+        { name: "GitHub", icon: "💻", url: "https://github.com" }
+      ]
     ];
 
-    const grid = document.getElementById("appGrid");
-    apps.forEach(app => {
-      const el = document.createElement("div");
-      el.className = "app-item";
-      el.innerHTML = `<div class="app-icon">${app.icon}</div><div class="app-name">${app.name}</div>`;
-      el.onclick = () => openApp(app.url);
-      grid.appendChild(el);
-    });
+    const wrapper = document.getElementById("pagesWrapper");
+    const dotsContainer = document.getElementById("pageDots");
+
+    function renderPages(pagesData) {
+      wrapper.innerHTML = "";
+      dotsContainer.innerHTML = "";
+
+      pagesData.forEach((pageApps, index) => {
+        // Create Page Grid
+        const pageEl = document.createElement("div");
+        pageEl.className = "app-page";
+
+        pageApps.forEach(app => {
+          const item = document.createElement("div");
+          item.className = "app-item";
+          item.innerHTML = `<div class="app-icon">${app.icon}</div><div class="app-name">${app.name}</div>`;
+          item.onclick = () => openApp(app.url);
+          pageEl.appendChild(item);
+        });
+
+        wrapper.appendChild(pageEl);
+
+        // Create Dot Indicator (only if more than 1 page)
+        if (pagesData.length > 1) {
+          const dot = document.createElement("div");
+          dot.className = index === 0 ? "dot active" : "dot";
+          dot.onclick = () => {
+            wrapper.scrollTo({ left: index * wrapper.clientWidth, behavior: 'smooth' });
+          };
+          dotsContainer.appendChild(dot);
+        }
+      });
+    }
+
+    function updateActiveDot() {
+      const pageWidth = wrapper.clientWidth;
+      if (!pageWidth) return;
+      const currentIndex = Math.round(wrapper.scrollLeft / pageWidth);
+      const dots = document.querySelectorAll(".dot");
+      dots.forEach((dot, i) => {
+        dot.classList.toggle("active", i === currentIndex);
+      });
+    }
+
+    function filterApps() {
+      const q = document.getElementById("searchInput").value.toLowerCase().trim();
+      if (!q) {
+        renderPages(appPages);
+        return;
+      }
+      // Saare pages ke matching apps ko ek single search page par dikhayein
+      const allApps = appPages.flat();
+      const matched = allApps.filter(app => app.name.toLowerCase().includes(q));
+      renderPages([matched]);
+    }
 
     function openApp(url) {
       window.location.href = url;
@@ -161,6 +273,22 @@
       document.getElementById("clock").innerText = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       document.getElementById("date").innerText = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
     }
+
+    // Live Battery Status
+    if ('getBattery' in navigator) {
+      navigator.getBattery().then(battery => {
+        const updateBattery = () => {
+          const level = Math.round(battery.level * 100);
+          const bolt = battery.charging ? " ⚡" : "";
+          document.getElementById("battery").innerText = `${level}%${bolt}`;
+        };
+        updateBattery();
+        battery.addEventListener('levelchange', updateBattery);
+        battery.addEventListener('chargingchange', updateBattery);
+      });
+    }
+
+    renderPages(appPages);
     setInterval(updateTime, 1000);
     updateTime();
   </script>
